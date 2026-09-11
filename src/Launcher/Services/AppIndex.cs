@@ -87,8 +87,19 @@ internal sealed class AppIndex : IDisposable
         foreach (var app in EnumerateAppPaths()) apps.TryAdd(app.Name, app);
         foreach (var app in EnumerateUwp()) apps.TryAdd(app.Name, app);
 
-        lock (_lock) _apps = [.. apps.Values];
+        var list = new List<AppItem>(apps.Values);
+        lock (_lock) _apps = list;
         IndexChanged?.Invoke();
+
+        // 后台预热全部应用图标：之后应用行的图标永远命中缓存（约 10~20MB 常驻）
+        _ = Task.Run(() =>
+        {
+            foreach (var app in list)
+            {
+                if (!app.LaunchPath.StartsWith("shell:", StringComparison.OrdinalIgnoreCase))
+                    IconCache.Get(app.LaunchPath);
+            }
+        });
     }
 
     // ---------- 开始菜单 ----------

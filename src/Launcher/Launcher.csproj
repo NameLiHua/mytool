@@ -13,6 +13,9 @@
     <Version>1.0.0</Version>
     <AssemblyVersion>1.0.0</AssemblyVersion>
     <FileVersion>1.0.0</FileVersion>
+    <!-- 单文件发布时把原生库（Everything.dll）嵌进 exe，运行时自解压到 %LOCALAPPDATA%\.net，
+         避免散落的 dll 被误删导致文件搜索静默失效 -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
   <ItemGroup>

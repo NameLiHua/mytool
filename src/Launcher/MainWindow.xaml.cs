@@ -15,10 +15,16 @@ public partial class MainWindow : Window
 {
     private const int HotkeyId = 0x9001;
     private const int WmHotkey = 0x0312;
+    private const int MaxVisibleRows = 8;
+    private const int RowHeightPx = 48;
 
     private readonly AppIndex _index = new();
-    private DispatcherTimer? _debounce;
+    private readonly DispatcherTimer _debounce;
+    private readonly DispatcherTimer _idleTrim;     // 隐藏持续 10 分钟才回收（日常保持暖态）
+    private readonly DispatcherTimer _everythingProbe; // Everything 恢复运行的探测
+    private List<ResultRow> _currentRows = new();
     private int _searchGeneration;
+    private bool _everythingHintShown;
     private string? _everythingExePath;
 
     public MainWindow()
@@ -26,6 +32,23 @@ public partial class MainWindow : Window
         InitializeComponent();
         _index.Start();
         _index.IndexChanged += () => Dispatcher.Invoke(() => { if (!IsVisible) return; RunSearchNow(); });
+
+        _debounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) };
+        _debounce.Tick += (_, _) => { _debounce.Stop(); RunSearchNow(); };
+
+        _idleTrim = new DispatcherTimer { Interval = TimeSpan.FromMinutes(10) };
+        _idleTrim.Tick += (_, _) => { _idleTrim.Stop(); TrimMemory(); };
+
+        _everythingProbe = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _everythingProbe.Tick += (_, _) =>
+        {
+            if (EverythingApi.IsRunning && _everythingHintShown)
+            {
+                _everythingProbe.Stop();
+                _everythingHintShown = false;
+                RunSearchNow(); // Everything 恢复了，重刷掉提示行
+            }
+        };
 
         SourceInitialized += (_, _) => { RegisterHotkey(); MarkToolWindow(); PositionNearCursor(); };
         Deactivated += (_, _) => HideNow();
@@ -50,13 +73,11 @@ public partial class MainWindow : Window
         public Visibility SubTitleVisibility => string.IsNullOrEmpty(SubTitle) ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    // ---------- 查询 ----------
+    // ---------- 查询（两阶段：应用行立即上屏，文件行后台追加） ----------
 
     private void OnQueryChanged(object sender, TextChangedEventArgs e)
     {
-        _debounce ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
         _debounce.Stop();
-        _debounce.Tick += (_, _) => { _debounce.Stop(); RunSearchNow(); };
         _debounce.Start();
     }
 
@@ -64,56 +85,51 @@ public partial class MainWindow : Window
     {
         int gen = ++_searchGeneration;
         string query = QueryBox.Text.Trim();
-        _ = Task.Run(async () =>
-        {
-            var rows = await BuildRowsAsync(query);
-            if (gen != Volatile.Read(ref _searchGeneration)) return; // 已有更新的查询
-            await Dispatcher.InvokeAsync(() => ShowRows(rows));
-        });
-    }
 
-    private async Task<List<ResultRow>> BuildRowsAsync(string query)
-    {
-        var rows = new List<ResultRow>();
+        // 阶段一：应用行（内存打分 + 预热图标，<10ms）立即上屏
+        var appRows = BuildAppRows(query);
+        if (gen == Volatile.Read(ref _searchGeneration))
+            ShowRows(appRows);
 
-        if (query.Length == 0)
-        {
-            foreach (var app in _index.Snapshot
-                         .OrderByDescending(a => UsageStore.GetCount(a.LaunchPath))
-                         .ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
-                         .Take(8))
-                rows.Add(AppRow(app));
-            return rows;
-        }
+        if (query.Length == 0) return;
 
-        foreach (var app in _index.Search(query, 6))
-            rows.Add(AppRow(app));
-
+        // 阶段二：Everything 文件行，后台查完流式追加
         if (EverythingApi.IsRunning)
         {
-            var files = await Task.Run(() => EverythingApi.Query(query, 60));
-            foreach (var path in files.Take(8))
+            _ = Task.Run(() =>
             {
-                rows.Add(new ResultRow
-                {
-                    Title = Path.GetFileName(path),
-                    SubTitle = path,
-                    Icon = IconCache.Get(path),
-                    Launch = () => OpenPath(path),
-                    Locate = () => LocatePath(path),
-                });
-            }
+                var sw = Stopwatch.StartNew();
+                var files = EverythingApi.Query(query, 60);
+                sw.Stop();
+                TimingLog.Write($"{DateTime.Now:HH:mm:ss.fff} q=\"{query}\" apps={appRows.Count} files={files.Count} ipcMs={sw.ElapsedMilliseconds}");
+
+                var fileRows = files.Take(MaxVisibleRows).Select(FileRow).ToList();
+                if (gen != Volatile.Read(ref _searchGeneration)) return;
+                _ = Dispatcher.InvokeAsync(() => AppendRows(fileRows));
+            });
         }
         else
         {
-            rows.Add(new ResultRow
-            {
-                Title = "Everything 未运行 —— 回车启动 Everything",
-                SubTitle = _everythingExePath ?? "(未找到安装路径，请手动启动)",
-                Launch = StartEverything,
-            });
+            _everythingHintShown = true;
+            _everythingProbe.Start();
+            var hint = EverythingHintRow();
+            if (gen != Volatile.Read(ref _searchGeneration)) return;
+            _ = Dispatcher.InvokeAsync(() => AppendRows([hint]));
         }
-        return rows;
+    }
+
+    private List<ResultRow> BuildAppRows(string query)
+    {
+        if (query.Length == 0)
+        {
+            return _index.Snapshot
+                .OrderByDescending(a => UsageStore.GetCount(a.LaunchPath))
+                .ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
+                .Take(MaxVisibleRows)
+                .Select(AppRow)
+                .ToList();
+        }
+        return _index.Search(query, 6).Select(AppRow).ToList();
     }
 
     private static ResultRow AppRow(AppItem app) => new()
@@ -124,11 +140,43 @@ public partial class MainWindow : Window
         Launch = () => LaunchApp(app),
     };
 
+    private static ResultRow FileRow(string path) => new()
+    {
+        Title = Path.GetFileName(path),
+        SubTitle = path,
+        Icon = IconCache.GetForFile(path),
+        Launch = () => OpenPath(path),
+        Locate = () => LocatePath(path),
+    };
+
+    private ResultRow EverythingHintRow() => new()
+    {
+        Title = "Everything 未运行 —— 回车启动 Everything",
+        SubTitle = _everythingExePath ?? "(未找到安装路径，请手动启动)",
+        Launch = StartEverything,
+    };
+
     private void ShowRows(List<ResultRow> rows)
     {
+        _currentRows = rows;
         Results.ItemsSource = rows;
-        Results.Height = rows.Count == 0 ? 0 : Math.Min(rows.Count, 8) * 48 + 6;
+        UpdateListHeight(rows.Count);
         if (rows.Count > 0) Results.SelectedIndex = 0;
+    }
+
+    private void AppendRows(List<ResultRow> extra)
+    {
+        if (extra.Count == 0) return;
+        int keep = Results.SelectedIndex;
+        _currentRows.AddRange(extra);
+        Results.ItemsSource = _currentRows.ToList(); // 新实例促使 ListBox 重建容器
+        UpdateListHeight(_currentRows.Count);
+        Results.SelectedIndex = keep >= 0 && keep < _currentRows.Count ? keep : 0;
+    }
+
+    private void UpdateListHeight(int count)
+    {
+        Results.Height = count == 0 ? 0 : Math.Min(count, MaxVisibleRows) * RowHeightPx + 6;
     }
 
     private void StartEverything()
@@ -251,6 +299,7 @@ public partial class MainWindow : Window
 
     private void ShowUp()
     {
+        _idleTrim.Stop();           // 使用期间保持暖态
         PositionNearCursor();
         Show();
         Activate();
@@ -262,7 +311,9 @@ public partial class MainWindow : Window
     {
         if (!IsVisible) return;
         Hide();
-        TrimMemory();
+        _debounce.Stop();
+        _idleTrim.Stop();
+        _idleTrim.Start();          // 隐藏持续 10 分钟才回收工作集；日常使用永远暖态
     }
 
     private static void TrimMemory()

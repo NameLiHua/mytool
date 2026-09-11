@@ -4,8 +4,9 @@
 
 ## 现状
 
-- `src/Launcher/` —— 自研启动器源码（C# / .NET 8 WPF，约 700 行）
-- `publish/` —— 发布产物：`MyLauncher.exe`（233KB 单文件，依赖系统 .NET Desktop Runtime 8）+ `Everything.dll`
+- `src/Launcher/` —— 自研启动器源码（C# / .NET 8 WPF，约 800 行）
+- `publish/` —— 发布产物：`MyLauncher.exe` 单文件 332KB（Everything.dll 已嵌入，运行时自解压到 `%LOCALAPPDATA%\.net`；依赖系统 .NET Desktop Runtime 8）
+- `docs/devlog/` —— 开发日志，每项开发一篇（动机/改动/实测数据）
 - **当前 Alt+Q 全局热键归 MyLauncher**；开机自启已切到 MyLauncher（HKCU Run 键）
 - Flow Launcher 保留安装（`%LOCALAPPDATA%\FlowLauncher`）作为后备，但其自启项已移除、进程未运行
 - uTools 未做任何改动（用户自行决定去留；两者热键不冲突：uTools 占 Alt+Space）
@@ -15,10 +16,10 @@
 | | uTools | Flow Launcher | **MyLauncher** |
 |---|---|---|---|
 | 进程数 | 5 | 1 | 1 |
-| 闲置工作集 | 364 MB | 416 MB | **17~25 MB** |
-| 私有内存 | 207 MB | 306 MB | ~66 MB |
+| 使用中/刚用完 | 364 MB | 416 MB | ~140 MB |
+| 隐藏闲置 10 分钟后 | — | — | 自动回收至 ~20~30 MB |
 
-（Flow/uTools 数据为 2026-09-11 实测稳态；MyLauncher 为"显示→搜索→隐藏"循环后的隐藏态读数。）
+（uTools/Flow 数据为 2026-09-11 实测稳态。MyLauncher 采用"暖态优先"策略：日常保持热缓存换丝滑，闲置 10 分钟自动瘦身。）
 
 ## 操作方式
 
@@ -30,7 +31,8 @@
 | 启动/打开 | 回车或鼠标点击 |
 | 打开文件所在目录 | Ctrl+Enter |
 | 隐藏 | Esc、点击其他窗口（失焦即隐藏） |
-| 空查询 | 显示应用列表（后续可接入使用频次排序，usage.json 已在记录） |
+| 空查询 | 显示应用列表（usage.json 在记录启动频次） |
+| 搜索响应 | 防抖 60ms；应用行即时上屏（图标全预热），文件行 +30ms 左右流式追加 |
 
 配置文件：`%LOCALAPPDATA%\MyLauncher\`（usage.json 启动频次；暂无设置界面，不打算做）。
 
@@ -42,15 +44,16 @@ src/Launcher/
   App.xaml(.cs)              单实例（命名 Mutex）；二次启动→通知已有实例唤起
   MainWindow.xaml(.cs)       无边框置顶窗、热键（RegisterHotKey）、防抖搜索、
                              混排结果、键盘导航、隐藏时 TrimMemory
-  Services/EverythingApi.cs  voidtools SDK P/Invoke（捆绑 Everything.dll，IPC 需 Everything.exe 常驻）
+  Services/EverythingApi.cs  voidtools SDK P/Invoke（SDK 内嵌于 exe，IPC 需 Everything.exe 常驻）
   Services/AppIndex.cs       应用索引：开始菜单 .lnk/.appref-ms + 注册表 App Paths +
-                             UWP（shell:AppsFolder COM 枚举）；FileSystemWatcher 增量重建
+                             UWP（shell:AppsFolder COM 枚举）；FileSystemWatcher 增量重建；
+                             重建后后台预热全部应用图标
   Services/Fuzzy.cs          模糊打分 + PinyinProvider（反射调用 TinyPinyin，包缺失自动降级）
-  Services/IconCache.cs      图标懒加载（SHGetFileInfo，可解析 .lnk 目标图标）+ LRU 200 上限
-                             + UsageStore（启动频次 json）
+  Services/IconCache.cs      图标缓存 LRU 2000：应用按路径、文件按扩展名；UsageStore（频次）
+                             + TimingLog（每次搜索的 IPC 耗时日志）
 ```
 
-内存之所以能压到 ~20MB，三个关键：图标按可见行数懒加载（绝不预载全量）、图标 LRU 上限、窗口隐藏时 `GC.Collect + SetProcessWorkingSetSize` 主动回收。
+内存与速度的策略（2026-09-11 提速改造后）：图标全量预热 + 大缓存（常驻约 10~20MB）换零提取延迟；窗口隐藏后保持暖态，**闲置持续 10 分钟才自动回收**工作集（缩回 ~20~30MB）——日常使用不再有冷启动钝感。
 
 ## 构建与发布
 
