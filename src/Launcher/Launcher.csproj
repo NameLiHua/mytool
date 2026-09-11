@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <PlatformTarget>x64</PlatformTarget>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>MyLauncher</AssemblyName>
+    <RootNamespace>MyLauncher</RootNamespace>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0</AssemblyVersion>
+    <FileVersion>1.0.0</FileVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 拼音匹配；NuGet 不可用时删除此引用即可，Fuzzy 会自动降级为原名匹配 -->
+    <PackageReference Include="TinyPinyin.Net" Version="1.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 来自 voidtools 官方 SDK（MIT），与本机 Everything 客户端 IPC 通信；要求 x64。
+         Link 到输出根目录：DllImport 按exe同目录解析，不放子目录 -->
+    <None Include="EverythingSDK\Everything.dll" Link="Everything.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

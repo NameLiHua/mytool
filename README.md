@@ -1,0 +1,84 @@
+# mytool — Windows 极简启动器（自研 MyLauncher）
+
+只做两件事：**模糊搜应用回车启动** + **Everything 秒搜文件**。没有任何其他功能。
+
+## 现状
+
+- `src/Launcher/` —— 自研启动器源码（C# / .NET 8 WPF，约 700 行）
+- `publish/` —— 发布产物：`MyLauncher.exe`（233KB 单文件，依赖系统 .NET Desktop Runtime 8）+ `Everything.dll`
+- **当前 Alt+Q 全局热键归 MyLauncher**；开机自启已切到 MyLauncher（HKCU Run 键）
+- Flow Launcher 保留安装（`%LOCALAPPDATA%\FlowLauncher`）作为后备，但其自启项已移除、进程未运行
+- uTools 未做任何改动（用户自行决定去留；两者热键不冲突：uTools 占 Alt+Space）
+
+## 三方内存实测（同机同时段）
+
+| | uTools | Flow Launcher | **MyLauncher** |
+|---|---|---|---|
+| 进程数 | 5 | 1 | 1 |
+| 闲置工作集 | 364 MB | 416 MB | **17~25 MB** |
+| 私有内存 | 207 MB | 306 MB | ~66 MB |
+
+（Flow/uTools 数据为 2026-09-11 实测稳态；MyLauncher 为"显示→搜索→隐藏"循环后的隐藏态读数。）
+
+## 操作方式
+
+| 操作 | 方式 |
+|---|---|
+| 唤起 / 隐藏 | **Alt+Q**（全局热键） |
+| 搜索 | 直接打字：应用在前（前缀 > 词边界 > 子序列打分），Everything 文件结果在后 |
+| 拼音 | 支持全拼与首拼（`wx` → 微信，TinyPinyin） |
+| 启动/打开 | 回车或鼠标点击 |
+| 打开文件所在目录 | Ctrl+Enter |
+| 隐藏 | Esc、点击其他窗口（失焦即隐藏） |
+| 空查询 | 显示应用列表（后续可接入使用频次排序，usage.json 已在记录） |
+
+配置文件：`%LOCALAPPDATA%\MyLauncher\`（usage.json 启动频次；暂无设置界面，不打算做）。
+
+## 架构
+
+```
+src/Launcher/
+  Launcher.csproj            net8.0-windows / WPF / x64 / 框架依赖发布
+  App.xaml(.cs)              单实例（命名 Mutex）；二次启动→通知已有实例唤起
+  MainWindow.xaml(.cs)       无边框置顶窗、热键（RegisterHotKey）、防抖搜索、
+                             混排结果、键盘导航、隐藏时 TrimMemory
+  Services/EverythingApi.cs  voidtools SDK P/Invoke（捆绑 Everything.dll，IPC 需 Everything.exe 常驻）
+  Services/AppIndex.cs       应用索引：开始菜单 .lnk/.appref-ms + 注册表 App Paths +
+                             UWP（shell:AppsFolder COM 枚举）；FileSystemWatcher 增量重建
+  Services/Fuzzy.cs          模糊打分 + PinyinProvider（反射调用 TinyPinyin，包缺失自动降级）
+  Services/IconCache.cs      图标懒加载（SHGetFileInfo，可解析 .lnk 目标图标）+ LRU 200 上限
+                             + UsageStore（启动频次 json）
+```
+
+内存之所以能压到 ~20MB，三个关键：图标按可见行数懒加载（绝不预载全量）、图标 LRU 上限、窗口隐藏时 `GC.Collect + SetProcessWorkingSetSize` 主动回收。
+
+## 构建与发布
+
+```powershell
+# 需要 .NET 8 SDK（本机 C:\Program Files\dotnet 已装 8.0.425）
+cd src/Launcher
+dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o ../../publish
+```
+
+注意：`Everything.dll` 必须始终位于 `MyLauncher.exe` 同目录（DllImport 按 exe 目录解析）。
+
+## 回滚到 Flow Launcher（如需）
+
+1. 删 Run 键里的 `MyLauncher`，恢复 `Flow.Launcher`（原值：`C:\Users\Administrator\AppData\Local\FlowLauncher\app-2.1.3\Flow.Launcher.exe`）
+2. 结束 MyLauncher 进程，启动 `%LOCALAPPDATA%\FlowLauncher\Flow.Launcher.exe`
+3. Flow 的精简配置（只留 Program/Explorer 插件、Everything 引擎、拼音匹配）仍在 `%APPDATA%\FlowLauncher\Settings\` 下，无需重配
+
+## 已知限制 / 注意
+
+- **Everything 必须常驻**（本机 1.4.1.1026 正常运行中）。未运行时文件搜索区显示提示行，回车可启动 Everything。
+- UWP 应用可搜可启动，但图标是占位符（Appx 图标提取未做）。
+- 一切电脑上的巧合崩溃都值得先查事件查看器 `.NET Runtime` 来源——本项目曾因 COM `IEnumIDList.Next` 被 CLR 按 SAFEARRAY 封送导致 c0000005 闪退，已改为 `out IntPtr` 声明。
+- 若日后升级 Everything 到 1.5（命名管道 IPC3），捆绑 SDK 仍按 1.4 协议通信；届时关闭 1.5 命名实例或换用 SDK3。
+
+## 调研附录（2026-09-11，当时结论）
+
+最初按"优先成熟开源"原则调研并配置过 **Flow Launcher**（MIT，内置 Program 应用搜索 + Explorer 插件的 Everything 引擎，配置精简后可只用这两个功能），实测稳态内存 416MB 高于预期，遂按需求转向自研。调研中确认的技术事实仍然有效：
+
+- Everything SDK 1.4 走 `WM_COPYDATA`（窗口类 `EVERYTHING_TASKBAR_NOTIFICATION`），1.5 改命名管道（SDK3/`Everything3.dll`）；SDK 为 MIT 许可可随应用分发，但 Everything 客户端本体必须单独安装常驻。
+- 捆绑的 `Everything.dll` 就是从 Flow Launcher 官方插件目录取的（`app-2.1.3\Plugins\Flow.Launcher.Plugin.Explorer\EverythingSDK\x64\`），与 Flow 的 Explorer 插件用同一份。
+- 其他候选：PowerToys Run/CmdPal（Everything 靠已停更的社区插件）、Wox v2（长期预览版）、ueli v9（活跃度一般）、Listary/Keypirinha（闭源免费）、uTools（闭源、插件市场，即当初想替代的对象）。
