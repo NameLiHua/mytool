@@ -8,6 +8,8 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using MyLauncher.Services;
+using KeyEventArgs = System.Windows.Input.KeyEventArgs;
+using MessageBox = System.Windows.MessageBox;
 
 namespace MyLauncher;
 
@@ -15,7 +17,6 @@ public partial class MainWindow : Window
 {
     private const int HotkeyId = 0x9001;
     private const int WmHotkey = 0x0312;
-    private const int MaxVisibleRows = 8;
     private const int RowHeightPx = 48;
 
     private readonly AppIndex _index = new();
@@ -27,8 +28,23 @@ public partial class MainWindow : Window
     private bool _everythingHintShown;
     private string? _everythingExePath;
 
+    // 配置驱动
+    private int _maxRows;
+    private uint _hotkeyMods;
+    private uint _hotkeyVk;
+    private string _hotkeyText = "";
+    private bool _hotkeyRegistered;
+    private bool _allowClose;
+
+    public event Action? HotkeyChanged;
+
     public MainWindow()
     {
+        var cfg = AppConfig.Load();
+        _maxRows = cfg.MaxRows;
+        (_hotkeyMods, _hotkeyVk) = AppConfig.ParseHotkey(cfg.Hotkey) ?? (0x1, 0x51);
+        _hotkeyText = cfg.Hotkey;
+
         InitializeComponent();
         _index.Start();
         _index.IndexChanged += () => Dispatcher.Invoke(() => { if (!IsVisible) return; RunSearchNow(); });
@@ -53,7 +69,12 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) => { RegisterHotkey(); MarkToolWindow(); PositionNearCursor(); };
         Deactivated += (_, _) => HideNow();
         PreviewKeyDown += OnPreviewKeyDown;
-        Closing += (_, e) => { e.Cancel = true; HideNow(); };
+        Closing += (_, e) =>
+        {
+            if (_allowClose) return;
+            e.Cancel = true;
+            HideNow();
+        };
         _everythingExePath = FindEverythingExe();
     }
 
@@ -103,7 +124,7 @@ public partial class MainWindow : Window
                 sw.Stop();
                 TimingLog.Write($"{DateTime.Now:HH:mm:ss.fff} q=\"{query}\" apps={appRows.Count} files={files.Count} ipcMs={sw.ElapsedMilliseconds}");
 
-                var fileRows = files.Take(MaxVisibleRows).Select(FileRow).ToList();
+                var fileRows = files.Take(_maxRows).Select(FileRow).ToList();
                 if (gen != Volatile.Read(ref _searchGeneration)) return;
                 _ = Dispatcher.InvokeAsync(() => AppendRows(fileRows));
             });
@@ -125,7 +146,7 @@ public partial class MainWindow : Window
             return _index.Snapshot
                 .OrderByDescending(a => UsageStore.GetCount(a.LaunchPath))
                 .ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
-                .Take(MaxVisibleRows)
+                .Take(_maxRows)
                 .Select(AppRow)
                 .ToList();
         }
@@ -176,7 +197,7 @@ public partial class MainWindow : Window
 
     private void UpdateListHeight(int count)
     {
-        Results.Height = count == 0 ? 0 : Math.Min(count, MaxVisibleRows) * RowHeightPx + 6;
+        Results.Height = count == 0 ? 0 : Math.Min(count, _maxRows) * RowHeightPx + 6;
     }
 
     private void StartEverything()
@@ -340,14 +361,46 @@ public partial class MainWindow : Window
     private void RegisterHotkey()
     {
         var hwnd = new WindowInteropHelper(this).Handle;
-        if (!RegisterHotKey(hwnd, HotkeyId, 0x1 /*MOD_ALT*/, 0x51 /*Q*/))
+        _hotkeyRegistered = RegisterHotKey(hwnd, HotkeyId, _hotkeyMods, _hotkeyVk);
+        if (!_hotkeyRegistered)
         {
-            MessageBox.Show("注册全局热键 Alt+Q 失败：可能被其他程序占用。", "MyLauncher",
+            MessageBox.Show($"注册全局热键 {_hotkeyText} 失败：可能被其他程序占用。可在托盘菜单 → 设置 中更换。", "MyLauncher",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         var source = HwndSource.FromHwnd(hwnd);
         source?.AddHook(WndProc);
     }
+
+    /// <summary>
+    /// 设置页调用：替换全局热键。失败（被占用）时自动回滚旧热键并返回 false。
+    /// </summary>
+    public bool TrySetHotkey(string text)
+    {
+        if (AppConfig.ParseHotkey(text) is not { } parsed) return false;
+        var hwnd = new WindowInteropHelper(this).Handle;
+        UnregisterHotKey(hwnd, HotkeyId);
+        _hotkeyRegistered = RegisterHotKey(hwnd, HotkeyId, parsed.Mods, parsed.Vk);
+        if (_hotkeyRegistered)
+        {
+            (_hotkeyMods, _hotkeyVk, _hotkeyText) = (parsed.Mods, parsed.Vk, text);
+            HotkeyChanged?.Invoke();
+            return true;
+        }
+        // 回滚旧热键
+        RegisterHotKey(hwnd, HotkeyId, _hotkeyMods, _hotkeyVk);
+        return false;
+    }
+
+    public string HotkeyText => _hotkeyText;
+
+    public void SetMaxRows(int rows)
+    {
+        _maxRows = Math.Clamp(rows, 4, 12);
+        if (IsVisible) RunSearchNow();
+    }
+
+    /// <summary>托盘"退出"调用：允许窗口真正关闭后由 Application.Shutdown 结束。</summary>
+    internal void PrepareExit() => _allowClose = true;
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
@@ -370,6 +423,7 @@ public partial class MainWindow : Window
     [DllImport("kernel32.dll")] private static extern IntPtr GetCurrentProcess();
     [DllImport("kernel32.dll")] private static extern bool SetProcessWorkingSetSize(IntPtr hProcess, IntPtr min, IntPtr max);
     [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr hwnd, int id, uint modifiers, uint vk);
+    [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr hwnd, int id);
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT p);
     [DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO info);

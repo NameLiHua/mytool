@@ -4,10 +4,12 @@
 
 ## 现状
 
-- `src/Launcher/` —— 自研启动器源码（C# / .NET 8 WPF，约 800 行）
-- `publish/` —— 发布产物：`MyLauncher.exe` 单文件 332KB（Everything.dll 已嵌入，运行时自解压到 `%LOCALAPPDATA%\.net`；依赖系统 .NET Desktop Runtime 8）
+- `src/Launcher/` —— 自研启动器源码（C# / .NET 8 WPF + WinForms 托盘组件，约 1100 行）
+- `publish/` —— 发布产物：`MyLauncher.exe` 单文件 344KB（Everything.dll 已嵌入，运行时自解压到 `%LOCALAPPDATA%\.net`；依赖系统 .NET Desktop Runtime 8）
 - `docs/devlog/` —— 开发日志，每项开发一篇（动机/改动/实测数据）
 - **当前 Alt+Q 全局热键归 MyLauncher**；开机自启已切到 MyLauncher（HKCU Run 键）
+- 托盘图标：双击唤起/隐藏；右键菜单：唤起 / 设置… / 开机自启 / 退出
+- 设置页：托盘菜单"设置…"或 `MyLauncher.exe settings` 打开——可替换全局热键（冲突自动回滚）、开关开机自启、调结果行数；改配置存于 `%LOCALAPPDATA%\MyLauncher\config.json`
 - Flow Launcher 保留安装（`%LOCALAPPDATA%\FlowLauncher`）作为后备，但其自启项已移除、进程未运行
 - uTools 未做任何改动（用户自行决定去留；两者热键不冲突：uTools 占 Alt+Space）
 

@@ -1,0 +1,31 @@
+<Window x:Class="MyLauncher.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="MyLauncher 设置"
+        Width="440" SizeToContent="Height"
+        WindowStyle="None" ResizeMode="NoResize"
+        Background="#FAFAFA" WindowStartupLocation="CenterScreen"
+        FontFamily="Microsoft YaHei UI"
+        PreviewKeyDown="OnPreviewKeyDown">
+    <Border BorderBrush="#CCCCCC" BorderThickness="1">
+        <StackPanel Margin="18">
+            <TextBlock Text="设置" FontSize="17" FontWeight="SemiBold" Foreground="#222222" Margin="0,0,0,14"/>
+
+            <TextBlock Text="全局热键（点击框后直接按组合键，需含 Ctrl / Alt / Win）"
+                       Foreground="#666666" FontSize="12" Margin="0,0,0,6"/>
+            <TextBox x:Name="HotkeyBox" FontSize="14" Padding="8,7" IsReadOnly="True"
+                     Background="White" Foreground="#222222" CaretBrush="Transparent"
+                     BorderBrush="#BBBBBB" BorderThickness="1" Cursor="Hand"/>
+            <TextBlock x:Name="HotkeyStatus" FontSize="12" Margin="0,5,0,0" Text=""/>
+
+            <TextBlock Text="最大结果行数" Foreground="#666666" FontSize="12" Margin="0,14,0,6"/>
+            <ComboBox x:Name="RowsCombo" FontSize="13" Width="120" HorizontalAlignment="Left"
+                      SelectionChanged="OnRowsChanged"/>
+
+            <CheckBox x:Name="AutostartCheck" Content="开机自启" Foreground="#222222" FontSize="13"
+                      Margin="0,16,0,0" Checked="OnAutostartChanged" Unchecked="OnAutostartChanged"/>
+
+            <TextBlock Text="所有修改即时生效并自动保存" Foreground="#999999" FontSize="11" Margin="0,16,0,0"/>
+        </StackPanel>
+    </Border>
+</Window>
