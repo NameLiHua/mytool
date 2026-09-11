@@ -11,6 +11,8 @@ internal sealed class AppConfig
     public string Hotkey { get; set; } = "Alt+Q";
     public int MaxRows { get; set; } = 8;
     public bool Autostart { get; set; } = true;
+    /// <summary>"dark" / "light"，对应 Themes/ 下两套资源字典。</summary>
+    public string Theme { get; set; } = ThemeManager.Dark;
 
     private static readonly string FilePath =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MyLauncher", "config.json");
@@ -25,6 +27,7 @@ internal sealed class AppConfig
                 if (cfg is not null)
                 {
                     cfg.MaxRows = Math.Clamp(cfg.MaxRows, 4, 12);
+                    if (cfg.Theme != ThemeManager.Light) cfg.Theme = ThemeManager.Dark;
                     return cfg;
                 }
             }

@@ -52,6 +52,9 @@ public partial class App : Application
         { IsBackground = true };
         listener.Start();
 
+        // 主题先于任何窗口创建，避免首帧闪错色
+        ThemeManager.Apply(AppConfig.Load().Theme);
+
         _window = new MainWindow();
         _window.Show();
 

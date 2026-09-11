@@ -4,12 +4,14 @@
 
 ## 现状
 
-- `src/Launcher/` —— 自研启动器源码（C# / .NET 8 WPF + WinForms 托盘组件，约 1100 行）
-- `publish/` —— 发布产物：`MyLauncher.exe` 单文件 344KB（Everything.dll 已嵌入，运行时自解压到 `%LOCALAPPDATA%\.net`；依赖系统 .NET Desktop Runtime 8）
+- `src/Launcher/` —— 自研启动器源码（C# / .NET 8 WPF + WinForms 托盘组件，约 1300 行）
+- `publish/` —— 发布产物：`MyLauncher.exe` 单文件约 400KB（图标已嵌入，Everything.dll 运行时自解压到 `%LOCALAPPDATA%\.net`；依赖系统 .NET Desktop Runtime 8）
 - `docs/devlog/` —— 开发日志，每项开发一篇（动机/改动/实测数据）
+- `tools/gen-icon.ps1` —— 应用图标生成脚本（复刻托盘设计，改设计后重跑即可）
 - **当前 Alt+Q 全局热键归 MyLauncher**；开机自启已切到 MyLauncher（HKCU Run 键）
 - 托盘图标：双击唤起/隐藏；右键菜单：唤起 / 设置… / 开机自启 / 退出
-- 设置页：托盘菜单"设置…"或 `MyLauncher.exe settings` 打开——可替换全局热键（冲突自动回滚）、开关开机自启、调结果行数；改配置存于 `%LOCALAPPDATA%\MyLauncher\config.json`
+- 设置页：托盘菜单"设置…"或 `MyLauncher.exe settings` 打开——可替换全局热键（冲突自动回滚）、开关开机自启、调结果行数、**切换深色/浅色主题**；改配置存于 `%LOCALAPPDATA%\MyLauncher\config.json`
+- 应用图标：exe/任务栏/Alt-Tab 统一使用生成的蓝色 M 图标（1.3.0 起）
 - Flow Launcher 保留安装（`%LOCALAPPDATA%\FlowLauncher`）作为后备，但其自启项已移除、进程未运行
 - uTools 未做任何改动（用户自行决定去留；两者热键不冲突：uTools 占 Alt+Space）
 
@@ -34,6 +36,7 @@
 | 打开文件所在目录 | Ctrl+Enter |
 | 隐藏 | Esc、点击其他窗口（失焦即隐藏） |
 | 空查询 | 显示应用列表（usage.json 在记录启动频次） |
+| 主题 | 设置页"主题"下拉：深色（默认）/ 浅色，即时生效并存 config.json |
 | 搜索响应 | 防抖 60ms；应用行即时上屏（图标全预热），文件行 +30ms 左右流式追加 |
 
 配置文件：`%LOCALAPPDATA%\MyLauncher\`（usage.json 启动频次；暂无设置界面，不打算做）。
@@ -53,6 +56,13 @@ src/Launcher/
   Services/Fuzzy.cs          模糊打分 + PinyinProvider（反射调用 TinyPinyin，包缺失自动降级）
   Services/IconCache.cs      图标缓存 LRU 2000：应用按路径、文件按扩展名；UsageStore（频次）
                              + TimingLog（每次搜索的 IPC 耗时日志）
+  Services/ThemeManager.cs   主题热切换：整体替换 MergedDictionaries，DynamicResource 全局重算
+  Services/AppConfig.cs      config.json（热键/行数/自启/主题）
+  Services/TrayIcon.cs       托盘图标（程序生成，双击唤起/右键菜单）
+  SettingsWindow.xaml(.cs)   设置页：热键录制/行数/主题/自启，含自绘 ComboBox 主题模板
+  Themes/Dark.xaml           深色主题（默认）—— 10 个颜色键
+  Themes/Light.xaml          浅色主题 —— 键与 Dark 一一对应
+  assets/app.ico             应用图标（tools/gen-icon.ps1 生成，16~256 七尺寸）
 ```
 
 内存与速度的策略（2026-09-11 提速改造后）：图标全量预热 + 大缓存（常驻约 10~20MB）换零提取延迟；窗口隐藏后保持暖态，**闲置持续 10 分钟才自动回收**工作集（缩回 ~20~30MB）——日常使用不再有冷启动钝感。

@@ -5,7 +5,8 @@
         Width="580" SizeToContent="Height"
         WindowStyle="None" ResizeMode="NoResize"
         ShowInTaskbar="False" Topmost="True"
-        Background="#1F1F1F"
+        Background="{DynamicResource BgBrush}"
+        Icon="pack://application:,,,/assets/app.ico"
         WindowStartupLocation="Manual"
         ShowActivated="True"
         FontFamily="Microsoft YaHei UI">
@@ -22,10 +23,10 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Value="#2D2D30" Property="Background"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Value="#37373D" Property="Background"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -43,12 +44,12 @@
                     <Image Source="{Binding Icon}" Width="24" Height="24"
                            VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
                     <TextBlock Text="{Binding Initial}" FontSize="16" FontWeight="SemiBold"
-                               Foreground="#9CDCFE" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                Visibility="{Binding IconNullVisibility}"/>
                 </Grid>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0">
-                    <TextBlock Text="{Binding Title}" Foreground="#F1F1F1" FontSize="14" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Text="{Binding SubTitle}" Foreground="#8A8A8A" FontSize="11"
+                    <TextBlock Text="{Binding Title}" Foreground="{DynamicResource FgBrush}" FontSize="14" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding SubTitle}" Foreground="{DynamicResource SubBrush}" FontSize="11"
                                TextTrimming="CharacterEllipsis"
                                Visibility="{Binding SubTitleVisibility}"/>
                 </StackPanel>
@@ -56,16 +57,16 @@
         </DataTemplate>
     </Window.Resources>
 
-    <Border BorderBrush="#3A3A3A" BorderThickness="1">
+    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
             <TextBox x:Name="QueryBox" FontSize="16" Padding="10,9" BorderThickness="0"
-                     Background="#1F1F1F" Foreground="#F1F1F1" CaretBrush="#F1F1F1"
+                     Background="{DynamicResource BgBrush}" Foreground="{DynamicResource FgBrush}" CaretBrush="{DynamicResource CaretBrush}"
                      TextChanged="OnQueryChanged"/>
-            <ListBox x:Name="Results" Grid.Row="1" BorderThickness="0" Background="#1F1F1F"
+            <ListBox x:Name="Results" Grid.Row="1" BorderThickness="0" Background="{DynamicResource BgBrush}"
                      ItemContainerStyle="{StaticResource RowStyle}"
                      ItemTemplate="{StaticResource ResultTemplate}"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"

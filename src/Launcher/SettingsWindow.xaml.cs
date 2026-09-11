@@ -24,6 +24,9 @@ public partial class SettingsWindow : Window
         HotkeyBox.Text = main.HotkeyText;
         foreach (var n in new[] { 4, 6, 8, 10, 12 }) RowsCombo.Items.Add(n);
         RowsCombo.SelectedItem = _config.MaxRows;
+        ThemeCombo.Items.Add("深色");
+        ThemeCombo.Items.Add("浅色");
+        ThemeCombo.SelectedIndex = _config.Theme == ThemeManager.Light ? 1 : 0;
         AutostartCheck.IsChecked = AppConfig.GetAutostart();
 
         _loading = false;
@@ -71,12 +74,26 @@ public partial class SettingsWindow : Window
     private void ShowStatus(string text, bool isError)
     {
         HotkeyStatus.Text = text;
-        HotkeyStatus.Foreground = new System.Windows.Media.SolidColorBrush(
-            isError ? System.Windows.Media.Color.FromRgb(0xF4, 0x6C, 0x6C)
-                    : System.Windows.Media.Color.FromRgb(0x6C, 0xD1, 0x6C));
+        // 浅色主题下用深色变体，保证可读
+        var err = ThemeManager.Current == ThemeManager.Light
+            ? System.Windows.Media.Color.FromRgb(0xD0, 0x30, 0x30)
+            : System.Windows.Media.Color.FromRgb(0xF4, 0x6C, 0x6C);
+        var ok = ThemeManager.Current == ThemeManager.Light
+            ? System.Windows.Media.Color.FromRgb(0x2E, 0x7D, 0x32)
+            : System.Windows.Media.Color.FromRgb(0x6C, 0xD1, 0x6C);
+        HotkeyStatus.Foreground = new System.Windows.Media.SolidColorBrush(isError ? err : ok);
     }
 
-    // ---------- 行数 / 自启 ----------
+    // ---------- 主题 / 行数 / 自启 ----------
+
+    private void OnThemeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || ThemeCombo.SelectedIndex < 0) return;
+        var theme = ThemeCombo.SelectedIndex == 1 ? ThemeManager.Light : ThemeManager.Dark;
+        ThemeManager.Apply(theme);
+        _config.Theme = theme;
+        _config.Save();
+    }
 
     private void OnRowsChanged(object sender, SelectionChangedEventArgs e)
     {
