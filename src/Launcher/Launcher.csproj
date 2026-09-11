@@ -17,7 +17,7 @@
     <FileVersion>1.3.0</FileVersion>
     <!-- exe 文件图标（资源管理器/任务栏/Alt-Tab）；生成脚本 tools/gen-icon.ps1 -->
     <ApplicationIcon>assets\app.ico</ApplicationIcon>
-    <!-- 单文件发布时把原生库（Everything.dll）嵌进 exe，运行时自解压到 %LOCALAPPDATA%\.net，
+    <!-- 单文件发布时把原生库（Everything.dll）嵌进 exe，运行时自解压到 %LOCALAPPDATA%\Temp\.net，
          避免散落的 dll 被误删导致文件搜索静默失效 -->
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>

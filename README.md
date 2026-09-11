@@ -5,9 +5,9 @@
 ## 现状
 
 - `src/Launcher/` —— 自研启动器源码（C# / .NET 8 WPF + WinForms 托盘组件，约 1300 行）
-- `publish/` —— 发布产物：`MyLauncher.exe` 单文件约 400KB（图标已嵌入，Everything.dll 运行时自解压到 `%LOCALAPPDATA%\.net`；依赖系统 .NET Desktop Runtime 8）
+- `publish\MyLauncher.exe`（~0.4MB，框架依赖，自用）与 `dist\MyLauncher.exe`（~63MB，自包含，发朋友）；发布走 `tools/publish.ps1`
 - `docs/devlog/` —— 开发日志，每项开发一篇（动机/改动/实测数据）
-- `tools/gen-icon.ps1` —— 应用图标生成脚本（复刻托盘设计，改设计后重跑即可）
+- `tools/` —— publish.ps1（双产物发布）、gen-icon.ps1（应用图标生成）
 - **当前 Alt+Q 全局热键归 MyLauncher**；开机自启已切到 MyLauncher（HKCU Run 键）
 - 托盘图标：双击唤起/隐藏；右键菜单：唤起 / 设置… / 开机自启 / 退出
 - 设置页：托盘菜单"设置…"或 `MyLauncher.exe settings` 打开——可替换全局热键（冲突自动回滚）、开关开机自启、调结果行数、**切换深色/浅色主题**；改配置存于 `%LOCALAPPDATA%\MyLauncher\config.json`
@@ -70,12 +70,20 @@ src/Launcher/
 ## 构建与发布
 
 ```powershell
-# 需要 .NET 8 SDK（本机 C:\Program Files\dotnet 已装 8.0.425）
-cd src/Launcher
-dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o ../../publish
+# 一条命令出两种产物（tools/publish.ps1）
+powershell -File tools\publish.ps1
 ```
 
-注意：`Everything.dll` 必须始终位于 `MyLauncher.exe` 同目录（DllImport 按 exe 目录解析）。
+| 产物 | 体积 | 用途 |
+|---|---|---|
+| `publish\MyLauncher.exe` | ~0.4MB | **自用**：框架依赖，依赖本机已装的 .NET 8 Desktop Runtime 8（桌面副本/开机自启指向它） |
+| `dist\MyLauncher.exe` | ~63MB | **发朋友**：自包含单文件，运行时已打包，任何 x64 Win10/11 双击即用、无需安装任何东西 |
+
+注意：
+
+- `Everything.dll` 已嵌入 exe，首次做文件搜索时自解压到 `%LOCALAPPDATA%\Temp\.net\MyLauncher\`（DllImport 按 exe 目录解析）。
+- dist 的自包含构建需要 NuGet 运行时包。本机对 nuget.org/Azure DevOps 的大文件 TLS 传输会被中断，一次性引导方法见 `tools/publish.ps1` 头部注释（curl 断点续传 → `%USERPROFILE%\nuget-local` 本地源）。网络正常的机器直接 `dotnet publish --self-contained true` 即可。
+- **发给朋友的说明**：应用搜索开箱即用；文件搜索需要对方自行安装并常驻 [Everything](https://www.voidtools.com/)（免费），未装时应用搜索不受影响，文件区会显示提示行。
 
 ## 回滚到 Flow Launcher（如需）
 

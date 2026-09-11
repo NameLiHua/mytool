@@ -2,6 +2,7 @@
 bin/
 obj/
 publish/
+dist/
 
 # 会话/工具目录
 .zcode/

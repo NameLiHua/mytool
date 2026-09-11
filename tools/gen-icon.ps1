@@ -1,4 +1,4 @@
-# 生成 src/Launcher/assets/app.ico —— 复刻 TrayIcon.GenerateIcon 的设计（蓝色渐变圆角方块 + 白色 M），
+﻿# 生成 src/Launcher/assets/app.ico —— 复刻 TrayIcon.GenerateIcon 的设计（蓝色渐变圆角方块 + 白色 M），
 # 输出 16~256 共 7 个尺寸，PNG 载荷打包为 Vista+ ICO 格式。无需美术素材，可随时重跑。
 param([string]$OutPath = "")
 if (-not $OutPath) { $OutPath = Join-Path $PSScriptRoot "..\src\Launcher\assets\app.ico" }
