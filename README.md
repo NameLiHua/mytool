@@ -1,4 +1,4 @@
-[English](README.md) | 简体中文
+[简体中文](README.zh-CN.md) | English
 
 # MyLauncher
 
@@ -14,11 +14,11 @@ Alternative to uTools / Flow Launcher with a fraction of the memory footprint. S
 
 uTools and Flow Launcher are feature-rich, but they sit at 350MB+ of resident memory. MyLauncher keeps only the two features that matter and trades everything else for an order of magnitude less resource usage (measured side by side on the same machine):
 
-| | uTools | Flow Launcher | **MyLauncher** |
-|---|---|---|---|
-| Processes | 5 | 1 | **1** |
-| Memory (in use) | 364 MB | 416 MB | **~140 MB** |
-| Hidden idle 10 min | — | — | **auto-trimmed to ~20-30 MB** |
+|                    | uTools | Flow Launcher | **MyLauncher**                |
+| ------------------ | ------ | ------------- | ----------------------------------- |
+| Processes          | 5      | 1             | **1**                         |
+| Memory (in use)    | 364 MB | 416 MB        | **~140 MB**                   |
+| Hidden idle 10 min | —     | —            | **auto-trimmed to ~20-30 MB** |
 
 (Measured on Windows 10 x64, Sep 2026. Strategy: keep warm caches for snappiness, auto-trim after 10 minutes idle.)
 
@@ -39,24 +39,24 @@ Settings window:
 
 Grab it from [Releases](../../releases):
 
-| File | For |
-|---|---|
-| `MyLauncher-standalone-win-x64.exe` (~63MB) | Any x64 Windows 10/11, **no .NET installation needed** |
-| `MyLauncher.exe` (~0.4MB) | Machines that already have .NET 8 Desktop Runtime |
+| File                                          | For                                                         |
+| --------------------------------------------- | ----------------------------------------------------------- |
+| `MyLauncher-standalone-win-x64.exe` (~63MB) | Any x64 Windows 10/11,**no .NET installation needed** |
+| `MyLauncher.exe` (~0.4MB)                   | Machines that already have .NET 8 Desktop Runtime           |
 
 > File search requires [Everything](https://www.voidtools.com/) (free) running in the background. Without it, app search is unaffected and the file section shows a hint row.
 
 ## Usage
 
-| Action | How |
-|---|---|
-| Show / hide | Global hotkey (Alt+Q by default, changeable in settings) |
-| Search | Just type; apps first, files after |
-| Pinyin | Full pinyin and initials both work (`weixin` / `wx`) |
-| Launch / open | Enter or click |
-| Locate file in Explorer | Ctrl+Enter |
-| Hide | Esc, or click another window |
-| Empty query | Shows frequently used apps (ranked by usage) |
+| Action                  | How                                                      |
+| ----------------------- | -------------------------------------------------------- |
+| Show / hide             | Global hotkey (Alt+Q by default, changeable in settings) |
+| Search                  | Just type; apps first, files after                       |
+| Pinyin                  | Full pinyin and initials both work (`weixin` / `wx`) |
+| Launch / open           | Enter or click                                           |
+| Locate file in Explorer | Ctrl+Enter                                               |
+| Hide                    | Esc, or click another window                             |
+| Empty query             | Shows frequently used apps (ranked by usage)             |
 
 Configuration lives in `%LOCALAPPDATA%\MyLauncher\` (config.json / usage.json / timing.log).
 
