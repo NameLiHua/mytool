@@ -1,0 +1,5 @@
+#include "resource.h"
+
+IDI_APP ICON "resources\\app.ico"
+IDR_EVERYTHING_DLL RCDATA "resources\\Everything.dll"
+1 24 "app.manifest"

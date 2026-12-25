@@ -1,8 +1,10 @@
 # 构建产物
-bin/
-obj/
-publish/
+build/
 dist/
+publish/
+obj/
+*.obj
+*.res
 
 # 会话/工具目录
 .zcode/
